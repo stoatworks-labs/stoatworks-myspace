@@ -1,0 +1,113 @@
+# Put the page in front of visitors, on every push to main.
+#
+# The site is a static-assets-only Cloudflare Worker (wrangler.toml) serving site/
+# exactly as committed. The first deploy was by hand on 2026-11-07, when the page went
+# live; this workflow has deployed every push to main since.
+#
+# Deliberately the same shape as the rest of the fleet's deploy.yml (idler's, which
+# follows negative-space's), so a fix to one is obvious in the others.
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    # Prose changes nothing a visitor of this site sees. paths-ignore only skips a
+    # push when EVERY changed file matches, so a commit that touches both the page
+    # and a note still deploys.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/dependabot.yml"
+  workflow_dispatch:
+
+# Newest push wins. Cancelling an in-flight run is safe: wrangler uploads the
+# assets first and activates the version as one step at the end, so a run killed
+# part way through never becomes the live version.
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fail in a second rather than after the rest. A deploy that cannot
+      # authenticate is the whole point of this job failing to happen.
+      - name: Check the Cloudflare token is present
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set on this repository, so the"
+            echo "::error::site cannot be deployed. Create a Cloudflare API token with"
+            echo "::error::the 'Edit Cloudflare Workers' template scoped to this account,"
+            echo "::error::then:"
+            echo "::error::  gh secret set CLOUDFLARE_API_TOKEN --repo stoatworks-labs/stoatworks-myspace"
+            echo "::error::cf-run already uses such a token from the login keychain under"
+            echo "::error::the service name 'stoatworks-cloudflare'; the same one works here."
+            exit 1
+          fi
+          echo "token present - ok"
+
+      # No build step: there is no package.json. The page is committed at site/ and
+      # wrangler uploads it as-is, so the only thing between the repo and the edge
+      # is this check. It loads the page in headless Chromium and fails on any
+      # runtime JS error, or if <main> renders less than the default amount of text.
+      - name: Smoke-check the site
+        uses: stoatworks-labs/smoke-check@v1
+        with:
+          dir: site
+          root: main
+
+      # wrangler is pinned rather than left to resolve to latest: an unpinned npx
+      # would let a wrangler major change how deploys behave on a morning nobody
+      # touched this repo. Dependabot's github-actions ecosystem only bumps `uses:`
+      # refs, never a version inside a `run:`, so bump this deliberately.
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4.116.0 deploy
+
+      # Prove it actually landed, against the domain a visitor uses. The whole body
+      # cannot be compared: Cloudflare injects a bot-management script before
+      # </body> carrying a per-request nonce, so no two responses are identical.
+      # The <head> is untouched by that injection and carries the title, meta tags
+      # and the stylesheet and script links, so it moves for most page changes.
+      # A change to style.css or app.js alone leaves the <head> as it was, and then
+      # this passes either way; the Deploy step's "Current Version ID:" line is what
+      # shows the upload happened.
+      #
+      # -F is load-bearing: without it grep reads the $ signs as end-of-line anchors
+      # and the pattern matches nothing, so the filter silently does nothing.
+      - name: Check the live site is serving this build
+        run: |
+          set -euo pipefail
+          want=$(sed -n '1,/<\/head>/p' site/index.html \
+                 | grep -vF '__CF$cv$params' | shasum -a 256 | cut -d' ' -f1)
+          echo "expecting the live <head> to hash to $want"
+          for attempt in 1 2 3 4 5; do
+            got=$(curl -sS --max-time 30 "https://myspace.stoatworks-labs.com/" \
+                  | sed -n '1,/<\/head>/p' | grep -vF '__CF$cv$params' \
+                  | shasum -a 256 | cut -d' ' -f1 || true)
+            if [ "$got" = "$want" ]; then
+              echo "live site is serving this build (attempt $attempt)"
+              exit 0
+            fi
+            echo "not there yet, got $got — retrying in 10s (attempt $attempt)"
+            sleep 10
+          done
+          echo "::error::Deployed, but https://myspace.stoatworks-labs.com/ is still not"
+          echo "::error::serving this build's <head>. The upload succeeded, so this is the"
+          echo "::error::edge serving something else: check the Worker's route, and that the"
+          echo "::error::myspace AAAA 100:: record still exists and is proxied."
+          exit 1

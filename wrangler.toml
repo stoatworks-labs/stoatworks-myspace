@@ -4,7 +4,8 @@
 # and keeps its few bits of state (calm mode, view count, comments) in the visitor's
 # own browser.
 #
-# Deploy by hand from a checkout of main:
+# Deployed by .github/workflows/deploy.yml on every push to main. Manual fallback, from a
+# checkout of main and only when that workflow is broken:
 #
 #   cf-run npx --yes wrangler@4.116.0 deploy
 #

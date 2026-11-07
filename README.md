@@ -30,7 +30,11 @@ python3 -m http.server 8765 --directory site
 
 ## Deploying
 
-A static-assets Worker on a zone route. See the comment at the top of `wrangler.toml`.
+Every push to `main` deploys, through `.github/workflows/deploy.yml`: a smoke-check in
+headless Chromium, `wrangler deploy`, then a check that the live page serves the new
+`<head>`. It is a static-assets Worker on a zone route; the comment at the top of
+`wrangler.toml` explains the DNS record the route depends on. The manual fallback, only
+for when that workflow is broken:
 
 ```bash
 cf-run npx --yes wrangler@4.116.0 deploy
