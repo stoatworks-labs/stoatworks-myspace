@@ -1,0 +1,26 @@
+# stoatspace: Stoatworks Labs as a 2007 scene kid's profile page, at
+# https://myspace.stoatworks-labs.com. A static-assets-only Worker serving site/.
+# There is no server code and there should never be any: the page makes no requests
+# and keeps its few bits of state (calm mode, view count, comments) in the visitor's
+# own browser.
+#
+# Deploy by hand from a checkout of main:
+#
+#   cf-run npx --yes wrangler@4.116.0 deploy
+#
+# A ROUTE, not a custom domain. stoatworks-labs.com is at Cloudflare's limit of 100
+# Workers custom domains per zone (error 100122), so `custom_domain = true` would upload
+# a Worker that nothing serves. A route has no such limit but needs a proxied DNS record
+# to exist first, which wrangler does not create: `myspace` is an AAAA 100:: record,
+# proxied, made through the API on 2026-11-07. Delete that record and this page goes
+# dark with a green deploy.
+
+name = "stoatworks-myspace"
+compatibility_date = "2026-11-07"
+
+[assets]
+directory = "./site"
+
+[[routes]]
+pattern = "myspace.stoatworks-labs.com/*"
+zone_name = "stoatworks-labs.com"

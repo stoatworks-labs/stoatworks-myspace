@@ -1,0 +1,13 @@
+# Applied by Workers static assets at the edge; this file is not served.
+# The page loads nothing from anywhere else and sends nothing anywhere, so the CSP
+# can say exactly that. The search box posts to GitHub's search, hence form-action.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; form-action https://github.com; base-uri 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), interest-cohort=()
+
+/img/*
+  Cache-Control: public, max-age=86400

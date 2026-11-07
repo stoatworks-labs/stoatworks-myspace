@@ -1,0 +1,41 @@
+# stoatspace
+
+> **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
+> (Anthropic), directed and reviewed by a human author.
+
+Stoatworks Labs as a 2007 scene kid's profile page: zebra print, glitter text, blinkies,
+a Top 8 of projects, a profile song you have to press play on, and a stoat with a side
+fringe. Live at **https://myspace.stoatworks-labs.com**. The real site, with 100% less
+glitter, is [stoatworks-labs.com](https://stoatworks-labs.com).
+
+It is three static files in `site/`: `index.html`, `style.css` and `app.js`. No build step,
+no dependencies, no requests to anywhere else.
+
+- The **profile songs** are made in the browser with Web Audio (a 1 kHz line-up tone at
+  -18 dBFS at full volume, pink noise, a chiptune, two drifting clocks) and the Speech
+  Synthesis API (a mic check). Nothing plays until the visitor presses play.
+- **Comments, the view counter and calm mode** live in the visitor's own `localStorage`.
+  Nobody else sees a comment, including me.
+- **Calm mode** (bottom right) and `prefers-reduced-motion` stop every animation and the
+  sparkle cursor.
+- The **Top 8 pictures** are square crops of the project cards in
+  `stoatworks-website/public/thumbs/`. The stoat is `mark-navy.png` from the same repo,
+  with the fringe and bow drawn over it in SVG in `index.html`.
+
+## Running it locally
+
+```bash
+python3 -m http.server 8765 --directory site
+```
+
+## Deploying
+
+A static-assets Worker on a zone route. See the comment at the top of `wrangler.toml`.
+
+```bash
+cf-run npx --yes wrangler@4.116.0 deploy
+```
+
+## Licence
+
+MIT. Copy the layout, it's what we all did.
