@@ -23,7 +23,12 @@ site/img/top8/. They are fetched once and kept, and pruned when nothing uses the
 more. The page's CSP allows images from its own origin only, which is why they are
 copied rather than linked.
 
-The mood, blurbs, interests and the rest stay hand-made.
+  * the mood between the "auto:mood" comments
+        from the date and the latest releases: a release-day frenzy beats the season
+        (December, Halloween, Valentine's, New Year), which beats whatever shipped
+        most recently, which beats the old default when nothing has for a while.
+
+The blurbs, interests and the rest stay hand-made.
 
 Needs Pillow for the avatars (pip install pillow); everything else is the standard
 library. Writes only when something changed. Exits non-zero, writing nothing, if the
@@ -44,7 +49,7 @@ import re
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -315,6 +320,56 @@ def avatar(slug: str, thumb: str) -> bytes:
     return buf.getvalue()
 
 
+# ───────────── mood ─────────────
+
+FRENZY = 10   # releases in one day that make it a frenzy, whatever the season
+KIND_MOODS = {
+    "plugin": ["shader-y", "rendering", "GPU-warm"],
+    "app": ["compiling", "notarising", "code-signed &amp; proud"],
+    "web": ["deploying", "refreshing", "cache-busted"],
+    "companion": ["button-happy", "pressing all the buttons"],
+    "firmware": ["flashing", "bootloading"],
+    "addin": ["presenting", "on the next slide"],
+}
+
+
+def proj_link(slug: str, cat: dict[str, dict], text: str | None = None) -> str:
+    e = cat.get(slug)
+    if not e:
+        return esc(text or slug)
+    return f'<a href="{SITE}/software/{slug}/">{esc(text or e["name"])}</a>'
+
+
+def mood(items: list[dict], cat: dict[str, dict], today: date) -> str:
+    latest = items[0]["day"]
+    on_latest = [i for i in items if i["day"] == latest]
+    ago = (today - latest).days
+
+    if ago == 0 and len(on_latest) >= FRENZY:
+        return f"release-day frenzy!!! xD ({len(on_latest)} releases 2day)"
+
+    md = (today.month, today.day)
+    if (12, 31) <= md or md <= (1, 1):
+        return "new year, new firmware :3"
+    if md == (2, 14):
+        return "in ♥ w/ phantom power"
+    if (10, 20) <= md <= (10, 31):
+        return "spooky :3 " + (f"(carving a {proj_link('pumpkin', cat)})" if "pumpkin" in cat else "(boo)")
+    if (12, 1) <= md <= (12, 26):
+        return "festive :3 " + (f"(wrapped in {proj_link('tinsel', cat)})" if "tinsel" in cat else "(tinsel everywhere)")
+
+    it = next((i for i in items if i["slug"] in cat), items[0])
+    name = proj_link(it["slug"], cat, it["title"]) if it["slug"] in cat else esc(it["title"])
+    if ago <= 1:
+        word = pick(KIND_MOODS.get(cat.get(it["slug"], {}).get("kind") or "", ["excited"]), it["title"])
+        return f"{word} :3 ({name} just dropped)"
+    if ago <= 6:
+        return f"proud :3 ({name}, {ago} days ago)"
+    if ago <= 30:
+        return "soldering :3"
+    return "sleepy... zzz (it's been a while, i'm prob on a gig)"
+
+
 # ───────────── put it together ─────────────
 
 def splice(page: str, marker: str, tag_open: str, body: str) -> str:
@@ -336,6 +391,10 @@ def render(page: str, nums: dict[str, int], parts: dict[str, str]) -> str:
     page = splice(page, "blog", '<ul class="blog">', parts["blog"])
     page = splice(page, "top8", '<ul class="top8">', parts["top8"])
     page = splice(page, "comments", '<ol class="comments" data-comments>', parts["comments"])
+    page, hits = re.subn(r"(<!-- auto:mood -->).*?(<!-- /auto:mood -->)",
+                         lambda m: m.group(1) + parts["mood"] + m.group(2), page, flags=re.S)
+    if hits != 1:
+        raise SystemExit("index.html has lost its auto:mood markers")
     return page
 
 
@@ -354,6 +413,7 @@ def main() -> int:
         "blog": blog(items, cat),
         "top8": top8_html(friends, cat),
         "comments": comments_html(picked, cat),
+        "mood": mood(items, cat, datetime.now(timezone.utc).date()),
     }
 
     old = PAGE.read_text(encoding="utf-8")

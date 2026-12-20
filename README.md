@@ -52,7 +52,10 @@ the comments come from the twelve latest releases, no more than three from any o
 Avatars are cropped from the site's `/thumbs/` into `site/img/top8/` (Pillow needed),
 and pruned once nothing uses them. If the page changed, the workflow commits to `main`
 and starts the deploy. Don't hand-edit those parts, because the next run overwrites
-them. The mood, blurbs and the rest stay hand-made.
+them. The mood follows the date and the latest releases: a day of 10+ releases is a
+frenzy, then the season (December, Halloween, Valentine's, New Year), then whatever
+shipped in the last day or week, then "soldering", then "sleepy" after a quiet month.
+The blurbs, interests and details stay hand-made.
 
 ```bash
 python3 tools/refresh.py           # refresh locally

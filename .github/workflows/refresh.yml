@@ -1,4 +1,4 @@
-# Keep stoatspace's counts, blog, Top 8 and comments in step with stoatworks-labs.com.
+# Keep stoatspace's counts, blog, Top 8, comments and mood in step with stoatworks-labs.com.
 #
 # The real site deploys through Cloudflare Workers Builds, not Actions, so it can't
 # tell this repo when it changes. Instead this polls it every hour: tools/refresh.py
