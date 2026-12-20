@@ -40,6 +40,22 @@ for when that workflow is broken:
 cf-run npx --yes wrangler@4.116.0 deploy
 ```
 
+## Keeping up with the real site
+
+The project and board counts and the "Latest Blog Entries" box follow
+[stoatworks-labs.com](https://stoatworks-labs.com/) on their own. Every hour
+`.github/workflows/refresh.yml` runs `tools/refresh.py`, which reads the home page's
+stats, `/catalog.json` and `/releases.xml` and rewrites only the marked parts of
+`site/index.html`: the `data-auto` spans and the list under the `auto:blog` comment.
+If the page changed, it commits to `main` and starts the deploy. Don't hand-edit those
+parts, because the next run overwrites them. Everything else (the Top 8, comments,
+blurbs and mood) stays hand-made.
+
+```bash
+python3 tools/refresh.py           # refresh locally
+python3 tools/refresh.py --check   # exit 1 if the page is behind the real site
+```
+
 ## Licence
 
 MIT. Copy the layout, it's what we all did.

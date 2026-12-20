@@ -1,0 +1,57 @@
+# Keep stoatspace's counts and blog in step with stoatworks-labs.com.
+#
+# The real site deploys through Cloudflare Workers Builds, not Actions, so it can't
+# tell this repo when it changes. Instead this polls it every hour: tools/refresh.py
+# reads the home page's stats, /catalog.json and /releases.xml and rewrites only the
+# marked parts of site/index.html (data-auto spans, the auto:blog list). When that
+# changes the page, it commits to main and starts deploy.yml.
+#
+# Why deploy.yml is started by hand below: a push made with the workflow's own
+# GITHUB_TOKEN does not trigger other workflows (GitHub's guard against loops), so
+# the "on: push" in deploy.yml would never fire for these commits. workflow_dispatch
+# is the documented exception, hence `gh workflow run`.
+#
+# This repo is public, so scheduled runs cost no Actions minutes. Never copy this
+# schedule into a private repo.
+
+name: refresh
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # commit the refreshed page
+  actions: write    # start deploy.yml
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rewrite the auto parts from stoatworks-labs.com
+        run: python3 tools/refresh.py
+
+      - name: Commit and deploy if the page changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- site/index.html; then
+            echo "nothing new on stoatworks-labs.com"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/index.html
+          git commit -m "Refresh counts and blog from stoatworks-labs.com"
+          git push origin HEAD:main
+          gh workflow run deploy.yml --ref main
+          echo "pushed $(git rev-parse --short HEAD) and started deploy.yml"

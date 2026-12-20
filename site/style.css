@@ -98,7 +98,7 @@ p { margin: 0 0 .6em; }
   padding: 6px 0; white-space: nowrap;
 }
 .marquee__track { display: inline-flex; animation: marquee 38s linear infinite; }
-.marquee__track span { padding-right: 2em; }
+.marquee__track > span { padding-right: 2em; }
 @keyframes marquee { to { transform: translateX(-50%); } }
 
 /* ───────────── profile grid ───────────── */
