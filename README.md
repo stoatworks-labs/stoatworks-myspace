@@ -42,14 +42,17 @@ cf-run npx --yes wrangler@4.116.0 deploy
 
 ## Keeping up with the real site
 
-The project and board counts and the "Latest Blog Entries" box follow
-[stoatworks-labs.com](https://stoatworks-labs.com/) on their own. Every hour
-`.github/workflows/refresh.yml` runs `tools/refresh.py`, which reads the home page's
+The project and board counts, the "Latest Blog Entries" box, the Top 8 and the
+comments follow [stoatworks-labs.com](https://stoatworks-labs.com/) on their own. Every
+hour `.github/workflows/refresh.yml` runs `tools/refresh.py`, which reads the home page's
 stats, `/catalog.json` and `/releases.xml` and rewrites only the marked parts of
-`site/index.html`: the `data-auto` spans and the list under the `auto:blog` comment.
-If the page changed, it commits to `main` and starts the deploy. Don't hand-edit those
-parts, because the next run overwrites them. Everything else (the Top 8, comments,
-blurbs and mood) stays hand-made.
+`site/index.html`: the `data-auto` spans and the lists under the `auto:blog`,
+`auto:top8` and `auto:comments` comments. The Top 8 is the eight newest first releases;
+the comments come from the twelve latest releases, no more than three from any one day.
+Avatars are cropped from the site's `/thumbs/` into `site/img/top8/` (Pillow needed),
+and pruned once nothing uses them. If the page changed, the workflow commits to `main`
+and starts the deploy. Don't hand-edit those parts, because the next run overwrites
+them. The mood, blurbs and the rest stay hand-made.
 
 ```bash
 python3 tools/refresh.py           # refresh locally

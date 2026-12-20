@@ -1,10 +1,11 @@
-# Keep stoatspace's counts and blog in step with stoatworks-labs.com.
+# Keep stoatspace's counts, blog, Top 8 and comments in step with stoatworks-labs.com.
 #
 # The real site deploys through Cloudflare Workers Builds, not Actions, so it can't
 # tell this repo when it changes. Instead this polls it every hour: tools/refresh.py
 # reads the home page's stats, /catalog.json and /releases.xml and rewrites only the
-# marked parts of site/index.html (data-auto spans, the auto:blog list). When that
-# changes the page, it commits to main and starts deploy.yml.
+# marked parts of site/index.html (data-auto spans, the auto:blog, auto:top8 and
+# auto:comments lists) and the avatars in site/img/top8/. When that changes the page,
+# it commits to main and starts deploy.yml.
 #
 # Why deploy.yml is started by hand below: a push made with the workflow's own
 # GITHUB_TOKEN does not trigger other workflows (GitHub's guard against loops), so
@@ -36,6 +37,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pillow crops new avatars out of the site's thumbnails. Pinned for the same
+      # reason as wrangler in deploy.yml: Dependabot doesn't see a version in a run:.
+      # --break-system-packages only means "allow a --user install" on the runner's
+      # PEP 668 Python; nothing system-wide changes.
+      - name: Install Pillow
+        run: python3 -m pip install --quiet --user --break-system-packages pillow==12.3.0
+
       - name: Rewrite the auto parts from stoatworks-labs.com
         run: python3 tools/refresh.py
 
@@ -44,14 +52,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- site/index.html; then
+          if [ -z "$(git status --porcelain -- site)" ]; then
             echo "nothing new on stoatworks-labs.com"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/index.html
-          git commit -m "Refresh counts and blog from stoatworks-labs.com"
+          git add -A site
+          git commit -m "Refresh from stoatworks-labs.com"
           git push origin HEAD:main
           gh workflow run deploy.yml --ref main
           echo "pushed $(git rev-parse --short HEAD) and started deploy.yml"
